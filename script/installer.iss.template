@@ -1,0 +1,57 @@
+; Copyright (c) 2026 鸫楼桥鹊
+; SPDX-License-Identifier: MIT
+; Generated scripts live in .release\.iss_files next to the version directories.
+; SourcePath keeps the script usable after the staged release is published.
+#define ProductName "鸫楼桥鹊MCP适配器"
+#define Publisher "鸫楼桥鹊"
+#define ProductVersion "@@VERSION@@"
+#define PackageName "@@PACKAGE@@"
+#define PackageDir AddBackslash(SourcePath) + "..\" + PackageName
+
+[Setup]
+AppId=dlqq-mcp-server-java-adaptor
+AppName={#ProductName}
+AppVersion={#ProductVersion}
+AppVerName={#ProductName} {#ProductVersion}
+AppPublisher={#Publisher}
+VersionInfoVersion=@@FILEVERSION@@
+VersionInfoProductVersion=@@FILEVERSION@@
+VersionInfoCompany={#Publisher}
+VersionInfoProductName={#ProductName}
+VersionInfoDescription={#ProductName} 安装程序
+DefaultDirName={autopf}\dlqq\dmsja\{#ProductVersion}
+DefaultGroupName={#ProductName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+SetupIconFile=@@ICONFILE@@
+UninstallDisplayName={#ProductName} {#ProductVersion}
+OutputDir={#PackageDir}\exe
+OutputBaseFilename={#PackageName}-win-x86_64-installer
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+ShowLanguageDialog=no
+LicenseFile={#PackageDir}\bin\LICENSE
+
+[Languages]
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+
+[Files]
+Source: "{#PackageDir}\bin\dlqq_mcp_adaptor.jar"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\bin\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\bin\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\bin\libs\*.jar"; DestDir: "{app}\libs"; Flags: ignoreversion
+Source: "{#PackageDir}\bin\licenses\*.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PackageDir}\bin\java\*"; DestDir: "{app}\java"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\打开适配器目录"; Filename: "{app}"
+Name: "{group}\第三方许可清单"; Filename: "{app}\THIRD-PARTY-NOTICES.txt"
+Name: "{group}\卸载 {#ProductName}"; Filename: "{uninstallexe}"
+
+[Run]
+Filename: "{app}"; Description: "打开适配器安装目录"; Flags: postinstall shellexec skipifsilent unchecked

@@ -1,0 +1,128 @@
+DLQQ MCP Adaptor
+================
+Copyright (c) 2026 鸫楼桥鹊
+The adaptor's own code is licensed under the MIT License. See LICENSE.
+
+Keep this file, LICENSE and licenses/ with the adaptor JAR and libs/.
+The JAR also contains these files under META-INF/. The following notices
+identify third-party software provided under its own terms.
+
+1. Runtime libraries
+--------------------
+The following copyright lines come from the POM embedded in each JAR.
+Both libraries use the Apache License, Version 2.0 (Apache-2.0).
+The full text is in licenses/APACHE-2.0.txt.
+
+Gson 2.15.0
+    Copyright 2008 Google LLC
+    com.google.code.gson:gson:2.15.0
+    libs/gson-2.15.0.jar
+    https://github.com/google/gson
+
+Error Prone Annotations 2.50.0 (dependency of Gson)
+    Copyright 2015 The Error Prone Authors.
+    com.google.errorprone:error_prone_annotations:2.50.0
+    libs/error_prone_annotations-2.50.0.jar
+    https://github.com/google/error-prone
+
+2. Java distribution, when included
+-----------------------------------
+Microsoft Build of OpenJDK 25.0.5.0.2+1-LTS for Windows x64
+    Build Microsoft-15780179, revision fff88c64340d
+    The Microsoft java.exe, java.dll and javac.exe version resources
+    display "Copyright © 2026". Component copyrights and terms are in
+    java/legal/ and the corresponding source files.
+
+Preserve java/release and the complete java/legal/ tree, including files
+that refer to java.base in a sibling directory. Key documents are
+
+    java/legal/java.base/LICENSE
+        GNU General Public License, version 2, with the Classpath
+        Exception for files designated by the copyright holder.
+    java/legal/java.base/ADDITIONAL_LICENSE_INFO
+        Licensing of independent components and scope of the exception.
+    java/legal/java.base/ASSEMBLY_EXCEPTION
+        OpenJDK Assembly Exception.
+    java/legal/<module>/
+        Module-specific copyright notices, license texts and exceptions.
+
+Microsoft release index and corresponding OpenJDK source
+    https://learn.microsoft.com/en-us/java/openjdk/older-releases
+    https://github.com/microsoft/openjdk-jdk25u/tree/release/jdk-25.0.5.0.2_1
+
+When redistributing the JDK, review the source distribution requirements
+in section 3 of its GPLv2 license for the chosen distribution method.
+
+Windows runtime files in java/bin/
+    © Microsoft Corporation. All rights reserved.
+    Visual C++ runtime 14.44.35208.0
+        msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll
+    Universal CRT and API sets 10.0.22621.5040
+        ucrtbase.dll and the accompanying api-ms-win-*.dll files
+
+These Windows components are subject to the applicable Microsoft terms.
+Check redistribution rights for the files and distribution method in use.
+    https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
+    https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment
+
+3. Apache Maven, when included as a build tool
+----------------------------------------------
+Apache Maven 3.10.1
+    Copyright 2001-2026 The Apache Software Foundation
+Apache Maven Resolver 2.0.25
+    Copyright 2010-2026 The Apache Software Foundation
+Apache Maven Wagon 3.5.3
+    Copyright 2003-2022 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (https://www.apache.org/).
+
+These Apache projects use the Apache License, Version 2.0. Maven also
+bundles components with separate licenses. Retain all vendor files,
+including the following documents and the notices inside the original JARs.
+
+    maven/LICENSE                         License and component inventory
+    maven/NOTICE                          Attributions and notices
+    maven/boot/plexus-classworlds.license  Bootstrap library license
+    maven/lib/*.license                   Individual library licenses
+    maven/boot/*.jar and maven/lib/*.jar  Embedded META-INF notices
+
+The component inventory in maven/LICENSE identifies the versions and
+license files. The Guice artifact is named guice-5.1.0-classes.jar in
+this distribution. Its NOTICE credits Copyright 2006-2022 Google, Inc.
+Some entries in the vendor NOTICE refer to earlier filenames. The versions
+shipped here include plexus-utils 3.6.2 and Eclipse Sisu Inject and Plexus
+1.1.2. See the EPL-2.0 terms for both Sisu modules and Jakarta Annotations
+API 1.3.5, including the latter's META-INF/NOTICE.md.
+
+Two vendor .license files contain template copyright fields. The following
+texts supplement them with the attributions supplied in the distribution.
+
+ASM 9.11.1 (maven/lib/asm-9.11.1.jar)
+    Copyright (c) 2000-2011 INRIA, France Telecom
+    All rights reserved.
+    BSD-3-Clause, licenses/ASM-BSD-3-Clause.txt
+    Text from the ASM license block in maven/NOTICE
+    https://asm.ow2.io/license.html
+
+SLF4J API 2.0.20 (maven/lib/slf4j-api-2.0.20.jar)
+    Copyright (c) 2004-2023 QOS.ch
+    All rights reserved.
+    MIT, licenses/SLF4J-API-MIT.txt
+    Text from META-INF/LICENSE.txt in the SLF4J API JAR
+    https://www.slf4j.org/
+    The separate jcl-over-slf4j-2.0.20.jar uses Apache-2.0.
+    See maven/lib/jcl-over-slf4j.license.
+
+4. Windows installer build tool
+-------------------------------
+Inno Setup
+    Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+    Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+    Portions Copyright (C) 2001-2004 Alex Yackimoff. All rights reserved.
+    Inno Setup License
+    https://jrsoftware.org/isinfo.php
+    https://jrsoftware.org/files/is/license.txt
+
+The release script uses ISCC to compile the Windows installer. The
+adaptor runs independently of the compiler and Apache Maven.
