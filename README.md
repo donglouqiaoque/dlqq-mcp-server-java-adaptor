@@ -7,13 +7,14 @@
 | 启动参数 | 后端 | 断开后 |
 | --- | --- | --- |
 | `--stdio <程序> [参数...]` | 由适配器启动的 stdio 子进程 | 等旧子进程退出后按原命令重新启动 |
-| `--http <URL>` | 独立运行的 Streamable HTTP 服务 | 重新连接原地址，按需恢复会话与 SSE 流 |
+| `--http <URL>` | 独立运行的 Streamable HTTP 服务，原样转发 | 重新连接原地址，按需恢复会话与 SSE 流 |
+| `--stdio-http <URL>` | 多个 stdio 适配器共享 HTTP 服务，补充工作区和会话标识 | 恢复 HTTP 连接并保留适配器生成的会话标识 |
 
 ## 使用 Windows x64 发行包
 
 当前版本为 `dmsja-v0.1.0-alpha.1`。解压压缩包或运行安装程序，找到同时包含 `java\bin\java.exe` 和 `dlqq_mcp_adaptor.jar` 的目录。发行包自带精简 Java 运行环境，后端单独部署。
 
-在 MCP 客户端中把启动命令设为该目录下的 `java\bin\java.exe` 完整路径，按下文的 stdio 或 HTTP 示例逐项填写参数。安装程序提供安装目录和第三方许可清单入口，客户端配置由你管理。两份 README 仅保存在源码工程中。
+在 MCP 客户端中把启动命令设为该目录下的 `java\bin\java.exe` 完整路径，按下文对应模式的示例逐项填写参数。安装程序提供安装目录和第三方许可清单入口，客户端配置由你管理。两份 README 仅保存在源码工程中。
 
 ## 从源码构建和部署
 
@@ -25,11 +26,13 @@
 
 脚本根据自身路径定位 `.runtime\maven\bin\mvn.cmd` 和 `.runtime\java` 中的 JDK 25，执行 `mvn package`。可从其他目录通过脚本完整路径调用。依赖已缓存时可以加 `-Offline` 离线构建，自动化调用可加 `-Ai` 使用批处理模式。构建失败时返回非零退出码。
 
-可从 `target` 直接运行，也可以把其中的 `dlqq_mcp_adaptor.jar`、`libs\`、`LICENSE`、`THIRD-PARTY-NOTICES.txt` 和 `licenses\` 一起复制到 `.runtime` 或其他部署目录，保留目录结构。适配器与服务端分别部署，更新服务端时保留正在运行的适配器。
+构建并校验成功后，脚本默认从 `target` 自动同步到 `.runtime`，包括 `dlqq_mcp_adaptor.jar`、JAR 清单列出的 `libs\` 依赖、`LICENSE`、`THIRD-PARTY-NOTICES.txt` 和 `licenses\` 中的许可正文。脚本按 SHA-256 跳过内容相同的文件，最后替换主 JAR，保留已有的 JDK、Maven 和其他文件。同步失败会尝试恢复已替换的文件并返回非零退出码。
+
+更新适配器前先关闭使用这份 JAR 的客户端连接，构建成功后重新连接。只需编译或适配器仍在使用时，可运行 `.\script\build.ps1 -SkipRuntimeSync`，仅更新 `target`。更新后端服务时可保持适配器运行。
 
 ## 从源码制作发行包
 
-在 `dlqq-mcp-server-java-adaptor` 根目录运行。第一条命令只读检查项目声明和 Java 模块许可。第二条命令调用 `script\build.ps1` 重新构建，从 `target` 提取当前版本的 JAR 和清单列出的依赖，再用自带 JDK 的 `jlink` 生成精简运行环境。
+在 `dlqq-mcp-server-java-adaptor` 根目录运行。第一条命令只读检查项目声明和 Java 模块许可。第二条命令调用 `script\build.ps1 -SkipRuntimeSync` 重新构建，从 `target` 提取当前版本的 JAR 和清单列出的依赖，再用自带 JDK 的 `jlink` 生成精简运行环境。
 
 ```powershell
 .\script\release.ps1 -Ai -CheckLicensesOnly
@@ -90,6 +93,30 @@ D:\MCP\adaptor\java\bin\java.exe -jar D:\MCP\adaptor\dlqq_mcp_adaptor.jar --http
 ```
 
 HTTP 服务重启后应继续使用同一地址。适配器只连接该服务。首次切换启动配置时，请让客户端重新连接一次，以便启动适配器。
+
+## 方式三　多个 stdio 会话共享一个 HTTP 服务端
+
+先单独启动一次鸫楼桥鹊 HTTP 服务端，保持它运行。每个 Codex 会话只启动一个适配器。适配器使用 stdio 连接客户端，通过 Streamable HTTP 访问同一服务端。关闭一个会话时，其他适配器和共享服务端可以继续运行。
+
+```bat
+D:\MCP\server\java\bin\java.exe -jar D:\MCP\server\dlqq_mcp_server.jar --transport http --port 49129 --path /mcp
+```
+
+在 Codex 中选择 stdio，启动命令填 `D:\MCP\adaptor\java\bin\java.exe`，参数逐行填写。
+
+```text
+-jar
+D:\MCP\adaptor\dlqq_mcp_adaptor.jar
+--stdio-http
+http://127.0.0.1:49129/mcp
+```
+
+从源码按默认方式构建后，启动命令和 JAR 参数分别使用适配器工程内 `.runtime\java\bin\java.exe` 和 `.runtime\dlqq_mcp_adaptor.jar` 的绝对路径。保留客户端为当前工程设置的工作目录。若手动固定工作目录，所有未显式指定工作区的会话都会使用该目录。
+
+- **工作区**　优先保留请求的 `params._meta["dsh/workspace"]`，其次读取同一 `_meta` 内的 `workspace`、`cwd`，忽略空字符串。缺省时使用适配器启动时的绝对工作目录。`initialize` 或 `server/discover` 显式指定的目录会成为后续请求的默认值。工具的 `arguments` 不参与判断。
+- **会话隔离**　保留客户端提供的 `dsh/sessionId` 和 `dsh/agentId`。缺少会话 ID 时，同一适配器内的同一工作区使用稳定的 ID，重连时保持不变。不同适配器即使工作目录相同也有独立会话。HTTP 的 `Mcp-Session-Id` 只管理协议连接。
+- **服务端约定**　沿用鸫楼桥鹊服务端的默认元数据键。服务端只在会话首次请求时初始化工作区，显式复用同一个会话 ID 时，请从首个请求起提供正确目录。切换已绑定的工作区仍走服务端审批流程。
+- **路径与验证**　工作区绝对路径会发送到指定端点，仅连接可信服务，并确保该路径在服务端可访问。用 `dlqq_workspace_get` 核对工作区、来源和会话标识。若只需要原样转发且不希望自动发送工作目录，使用 `--http`。
 
 ## 透传和重连约定
 

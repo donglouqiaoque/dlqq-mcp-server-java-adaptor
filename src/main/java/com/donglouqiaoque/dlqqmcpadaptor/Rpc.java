@@ -12,12 +12,16 @@ import com.google.gson.Strictness;
 
 import java.io.IOException;
 
-/** 只读取路由与恢复连接所需的字段。正常转发使用原文，保留未知字段、数字和 _meta。 */
+/** 未补充工作区元数据时透传原文，保留未知字段、数字和 _meta。 */
 record Rpc(String wire, String id, String method, String version, String name,
            String cancelledId, boolean error) {
     private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
 
     static Rpc parse(String wire) throws IOException {
+        return parse(wire, null);
+    }
+
+    static Rpc parse(String wire, StdioWorkspace workspace) throws IOException {
         try {
             JsonObject object = JSON.fromJson(wire, JsonObject.class);
             if (object == null || !"2.0".equals(string(object, "jsonrpc"))) {
@@ -28,6 +32,10 @@ record Rpc(String wire, String id, String method, String version, String name,
             if (method == null && !object.has("result") && !error) {
                 throw new IOException("Missing JSON-RPC method or response");
             }
+            String id = id(object, "id");
+            // 仅在客户端请求入队前补充一次。重连时复用原握手，通知和反向调用的响应不改写。
+            boolean changed = workspace != null && method != null && id != null
+                    && workspace.apply(object, method);
             JsonObject params = child(object, "params");
             String version = method == null ? string(child(object, "result"), "protocolVersion")
                     : string(child(params, "_meta"), "io.modelcontextprotocol/protocolVersion");
@@ -38,8 +46,8 @@ record Rpc(String wire, String id, String method, String version, String name,
             };
             String cancelled = "notifications/cancelled".equals(method) ? id(params, "requestId") : null;
             // HTTP 允许格式化 JSON，stdio 每条消息必须只占一行。
-            if (wire.indexOf('\n') >= 0 || wire.indexOf('\r') >= 0) wire = object.toString();
-            return new Rpc(wire, id(object, "id"), method, version, name, cancelled, error);
+            if (changed || wire.indexOf('\n') >= 0 || wire.indexOf('\r') >= 0) wire = object.toString();
+            return new Rpc(wire, id, method, version, name, cancelled, error);
         } catch (JsonParseException | IllegalStateException e) {
             throw new IOException("Invalid JSON-RPC message", e);
         }
@@ -59,7 +67,7 @@ record Rpc(String wire, String id, String method, String version, String name,
         return object != null && object.get(key) instanceof JsonObject value ? value : null;
     }
 
-    private static String string(JsonObject object, String key) {
+    static String string(JsonObject object, String key) {
         if (object == null) return null;
         JsonElement value = object.get(key);
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()

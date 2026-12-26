@@ -7,13 +7,14 @@ When a client cannot reconnect after its MCP server restarts, configure the clie
 | Arguments | Backend | On disconnect |
 | --- | --- | --- |
 | `--stdio <program> [args...]` | A stdio child launched by the adaptor | Wait for the old process to exit, then start the same command |
-| `--http <URL>` | An independently running Streamable HTTP service | Reconnect to the same endpoint and restore the session and SSE streams as needed |
+| `--http <URL>` | Transparent forwarding to an independent Streamable HTTP service | Reconnect to the same endpoint and restore the session and SSE streams as needed |
+| `--stdio-http <URL>` | A shared HTTP service with workspace and session metadata supplied by each stdio adaptor | Restore the HTTP connection and keep generated session IDs |
 
 ## Use the Windows x64 release
 
 The current package is `dmsja-v0.1.0-alpha.1`. Extract the archive or run the installer. Find the directory containing both `java\bin\java.exe` and `dlqq_mcp_adaptor.jar`. The package includes a trimmed Java runtime. Deploy the backend separately.
 
-In the MCP client, use the full path of this `java\bin\java.exe` as the command. Enter the arguments from the stdio or HTTP example below. The installer provides shortcuts to the installation directory and third-party notices. You manage the client configuration. Both README files stay in the source project.
+In the MCP client, use the full path of this `java\bin\java.exe` as the command. Enter the arguments from the example for your chosen mode below. The installer provides shortcuts to the installation directory and third-party notices. You manage the client configuration. Both README files stay in the source project.
 
 ## Build and deploy from source
 
@@ -25,11 +26,13 @@ Run `script\build.ps1` from the adaptor project root in Windows PowerShell 5.1 o
 
 The script resolves `.runtime\maven\bin\mvn.cmd` and the JDK 25 in `.runtime\java` relative to its own location and runs `mvn package`. You can also invoke it by its full path from another directory. Use `-Offline` when dependencies are cached and `-Ai` for Maven batch mode in automation. Build failures return a nonzero exit code.
 
-Run from `target` or copy its `dlqq_mcp_adaptor.jar`, `libs\`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` and `licenses\` together into `.runtime` or another deployment directory. Preserve the directory layout. Deploy the adaptor and backend separately so a backend update leaves the running adaptor in place.
+After a successful build and verification, the script automatically copies `dlqq_mcp_adaptor.jar`, the `libs\` dependencies listed in its manifest, `LICENSE`, `THIRD-PARTY-NOTICES.txt` and the license texts in `licenses\` from `target` to `.runtime`. It uses SHA-256 to skip unchanged files, replaces the main JAR last and preserves the JDK, Maven and other files. If deployment fails, the script attempts to restore replaced files and returns a nonzero exit code.
+
+Close client connections using this adaptor JAR before updating it and reconnect after the build succeeds. To build only or keep the current adaptor running, use `.\script\build.ps1 -SkipRuntimeSync` to update only `target`. Backend updates can leave the adaptor running.
 
 ## Package a release from source
 
-Run these commands from the `dlqq-mcp-server-java-adaptor` root. The first checks the project notices and Java module licenses without writing files. The second invokes `script\build.ps1`, takes the current JAR and its manifest dependencies from `target`, then creates a trimmed runtime with the bundled JDK's `jlink`.
+Run these commands from the `dlqq-mcp-server-java-adaptor` root. The first checks the project notices and Java module licenses without writing files. The second invokes `script\build.ps1 -SkipRuntimeSync`, takes the current JAR and its manifest dependencies from `target`, then creates a trimmed runtime with the bundled JDK's `jlink`.
 
 ```powershell
 .\script\release.ps1 -Ai -CheckLicensesOnly
@@ -90,6 +93,30 @@ D:\MCP\adaptor\java\bin\java.exe -jar D:\MCP\adaptor\dlqq_mcp_adaptor.jar --http
 ```
 
 Keep the HTTP endpoint stable across restarts. The adaptor only connects to this service. When switching the launch configuration for the first time, reconnect the client once to start the adaptor.
+
+## Option 3. Share one HTTP server across stdio sessions
+
+Start the DLQQ HTTP server once and leave it running. Each Codex session launches one adaptor. The adaptor speaks stdio to the client and Streamable HTTP to the shared server. Closing one session leaves the other adaptors and the shared server running.
+
+```bat
+D:\MCP\server\java\bin\java.exe -jar D:\MCP\server\dlqq_mcp_server.jar --transport http --port 49129 --path /mcp
+```
+
+Select stdio in Codex. Set the command to `D:\MCP\adaptor\java\bin\java.exe` and enter one argument per line.
+
+```text
+-jar
+D:\MCP\adaptor\dlqq_mcp_adaptor.jar
+--stdio-http
+http://127.0.0.1:49129/mcp
+```
+
+After a default source build, use the absolute paths to `.runtime\java\bin\java.exe` and `.runtime\dlqq_mcp_adaptor.jar` in the adaptor project for the launch command and JAR argument. Keep the working directory the client chooses for the current project. If you pin it to a fixed directory, every session without an explicit workspace will use that directory.
+
+- **Workspace.** The adaptor keeps a nonblank `params._meta["dsh/workspace"]`, then checks `workspace` and `cwd` in the same `_meta` object, in that order. It defaults to the absolute working directory of the adaptor at launch. An explicit directory in `initialize` or `server/discover` becomes the default for subsequent requests. Tool `arguments` never determine the workspace.
+- **Session isolation.** Client-supplied `dsh/sessionId` and `dsh/agentId` are preserved. If the session ID is missing, the same workspace within an adaptor gets a stable ID across reconnects. Separate adaptors have independent sessions even in the same directory. The HTTP `Mcp-Session-Id` only manages the protocol connection.
+- **Server behavior.** Use the default DLQQ metadata keys. The server initializes a workspace on the first request of a session. When reusing an explicit session ID, send the correct directory from the first request. Switching a bound workspace still follows the server's approval flow.
+- **Paths and verification.** The endpoint receives absolute workspace paths. Use only trusted services and ensure the server can access those paths. Call `dlqq_workspace_get` to verify the workspace, source and session ID. Choose `--http` for transparent forwarding without automatically sending the working directory.
 
 ## Forwarding and recovery
 

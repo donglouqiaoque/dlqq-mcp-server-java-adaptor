@@ -19,6 +19,11 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
+
+# Windows PowerShell can inherit PowerShell 7's module path from a launcher.
+if ($PSVersionTable.PSEdition -eq 'Desktop' -and -not (Get-Command Get-FileHash -ErrorAction SilentlyContinue)) {
+    Import-Module -Name (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1') -Scope Local
+}
 if (-not $BuildScript) { $BuildScript = Join-Path $PSScriptRoot 'build.ps1' }
 $project = Split-Path -Parent $PSScriptRoot
 $target = Join-Path $project 'target'
@@ -278,6 +283,10 @@ function Invoke-AdaptorRelease {
     if (-not $SkipBuild) {
         Assert-ReleaseFile $BuildScript
         $options = @{ Ai = $true }
+        # Packaging consumes target only. Keep the existing contract for custom build scripts.
+        if ((Get-Item -LiteralPath $BuildScript).FullName -eq (Join-Path $PSScriptRoot 'build.ps1')) {
+            $options.SkipRuntimeSync = $true
+        }
         if ($Offline) { $options.Offline = $true }
         & $BuildScript @options
         if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE." }

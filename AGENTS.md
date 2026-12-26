@@ -26,12 +26,14 @@
 | `StdioBackend.java` | 用 `ProcessBuilder` 启动原命令，双向按序转发，关闭并回收自己的子进程 |
 | `HttpBackend.java` | 处理 POST、GET、DELETE、协议头、会话及 SSE 恢复 |
 | `SseStream.java` | 解析 SSE 事件、事件 ID 和重试时间 |
-| `Rpc.java` | 读取路由必需的字段、保留原始 JSON 文本并构造本地错误 |
+| `Rpc.java` | 读取路由字段，保留无需改写的原始 JSON 文本并构造本地错误 |
+| `StdioWorkspace.java` | 仅在 `--stdio-http` 模式中为客户端请求补充工作区与会话标识 |
 
 ## 三、传输和重连约定
 
-- 每次启动二选一。`--stdio <程序> [参数...]` 使用独立参数启动子进程，继承工作目录和环境。`--http <URL>` 连接独立运行的 HTTP 或 HTTPS MCP 端点。客户端的命令和参数示例见 [README](README.md)。
-- 标准输入输出使用 UTF-8，一行一条 JSON-RPC 消息。stdout 只写协议帧，英文诊断写 stderr。保留原始消息、数字或字符串 ID、未知方法、`_meta`、`structuredContent`、进度通知、取消和反向请求。后端负责工具清单、审批、权限和业务状态。
+- 每次启动选择一种模式。`--stdio <程序> [参数...]` 使用独立参数启动子进程，继承工作目录和环境。`--http <URL>` 原样转发到独立运行的 HTTP 或 HTTPS MCP 端点。`--stdio-http <URL>` 复用同一 HTTP 传输和重连逻辑，让每个客户端会话启动一个适配器，共享一个独立服务端。客户端示例见 [README](README.md)。
+- `--stdio-http` 在入队前为请求补充 `params._meta`。工作区依次取 `dsh/workspace`、`workspace`、`cwd`、握手给出的默认值或适配器进程的绝对 cwd。保留已有的 `dsh/sessionId` 和 `dsh/agentId`。缺少会话 ID 时按适配器进程和工作区生成，重连保持稳定。服务端只在会话首次请求时绑定工作区。不要把 HTTP 协议会话 ID 当作工作区标识，不改写工具参数、通知或反向请求的响应。
+- 标准输入输出使用 UTF-8，一行一条 JSON-RPC 消息。stdout 只写协议帧，英文诊断写 stderr。除上述元数据补充外保留原始消息、数字或字符串 ID、未知方法、`_meta`、`structuredContent`、进度通知、取消和反向请求。后端负责工具清单、审批、权限和业务状态。
 - 连接更换后丢弃旧连接迟到的事件。仅重放已记录的 `initialize` 和 `notifications/initialized`，内部握手响应由适配器消化。逐请求声明协议的模式保持无握手，按消息处理 `MCP-Protocol-Version`、`Mcp-Method` 和适用的 `Mcp-Name`。
 - HTTP 会话失效时重新获取会话 ID。优先单独恢复 GET 通知流，保留执行中的 POST。服务端提供 SSE 事件 ID 时，使用 `Last-Event-ID` 续传，禁止重新 POST 已发送的业务请求。
 - 重连退避从 200 毫秒到 5 秒。最多暂存 128 条尚未交付的消息，每条最多等待 10 秒。结果不确定的请求返回 `-32001`，不得自动重放。超时、队列已满或传输失败返回 `-32002`。收到客户端 EOF 后停止重连并清理当前后端资源。
@@ -48,8 +50,9 @@
 ```
 
 - 构建入口 `script\build.ps1` 固定使用 `.runtime\maven\bin\mvn.cmd` 和 `.runtime\java` 的 JDK 25。`mvn package` 输出 `target\dlqq_mcp_adaptor.jar`、`target\libs\` 和许可文件。已有本地缓存时可为两个脚本添加 `-Offline`。
+- 默认构建（含 `-Ai`）校验成功后自动同步到 `.runtime`。只复制清单列出的依赖、许可和声明，最后替换主 JAR。按 SHA-256 跳过相同文件并校验写入结果，保留工具链和无关文件。部署前关闭使用该 JAR 的客户端连接。仅编译或保留运行中的适配器时加 `-SkipRuntimeSync`，不要强制覆盖被占用的文件。
 - `pom.xml` 的 `<revision>` 是版本来源，当前为 `v0.1.0-alpha.1`。发布时自动添加 `dmsja-`。同步更新文档示例并核对 JAR 清单中的项目名、版本、构建时间和 `Class-Path`。
-- `script\release.ps1` 默认调用构建入口，`-BuildScript` 可指定兼容脚本。`-SkipBuild` 复用当前版本的 `target`。按 JAR 清单选择依赖，两份 README 只保存在源码工程中。禁止把旧依赖、整个 `.runtime`、Maven、Python、服务端启动器或工作区数据打入包内。
+- `script\release.ps1` 默认调用 `build.ps1 -SkipRuntimeSync`，保持已部署的 `.runtime` 不变。`-BuildScript` 可指定兼容脚本。`-SkipBuild` 复用当前版本的 `target`。按 JAR 清单选择依赖，两份 README 只保存在源码工程中。禁止把旧依赖、整个 `.runtime`、Maven、Python、服务端启动器或工作区数据打入包内。
 - `jlink` 从随附 JDK 的 `jmods` 生成 Windows x64 运行环境。变更代码或依赖后用 `jdeps` 复查，保留 HTTPS 和反射需要的模块。保留完整的 `java\legal\`、`java\release`、`java\LICENSE` 及项目声明。
 - `tar.exe` 生成以版本目录为根的 `tar.xz`，缺少该命令时改用 ZIP。Inno Setup 使用 `script\installer.iss.template`、`script\logo.ico` 和简体中文语言文件，可用 `-Iscc` 指定编译器。保持发布脚本为 ASCII，中文文案放 UTF-8 模板中，生成的 `.iss` 带 BOM。只改模板。
 - `-SkipZip`、`-SkipInstaller` 保留各自的旧产物，同时使用只刷新 `bin`。发布时先在工程临时目录生成并校验，再替换所选产物。失败时检查回滚提示和保留的恢复路径。`-CheckLicensesOnly` 执行只读检查，跳过构建和发布。
@@ -83,5 +86,5 @@ $bin = '.release\dmsja-v0.1.0-alpha.1\bin'
 if ($LASTEXITCODE -ne 0) { throw 'Release checks failed' }
 ```
 
-3. 核对 stdio 和 HTTP 两条链路的消息保真、反向调用、断线恢复、握手、超时、取消、SSE 和退出。检查压缩包根目录、安装程序版本和许可清单。明确区分已编译安装程序与已实际安装验证。
+3. 核对三种模式的消息保真、反向调用、断线恢复、握手、超时、取消、SSE 和退出。给 `AdaptorCheck` 传 `--stdio-http` 可单独检查共享 HTTP、默认 cwd、显式工作区、会话隔离及重连。检查压缩包根目录、安装程序版本和许可清单。明确区分已编译安装程序与已实际安装验证。
 4. 报告实际产物、测试结果和仍需用户决定的事项。保留现有客户端配置，未经明确授权不得提交、推送或对外发布。

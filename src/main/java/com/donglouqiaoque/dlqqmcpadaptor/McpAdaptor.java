@@ -12,17 +12,18 @@ public final class McpAdaptor {
     private McpAdaptor() {}
 
     public static void main(String[] args) {
-        Backend.Factory factory;
+        Relay relay;
         try {
-            factory = parse(args);
+            relay = parse(args);
         } catch (IllegalArgumentException e) {
             System.err.println("Usage: java -jar dlqq_mcp_adaptor.jar --stdio <program> [args...]");
             System.err.println("   or: java -jar dlqq_mcp_adaptor.jar --http <http(s)://host/path>");
+            System.err.println("   or: java -jar dlqq_mcp_adaptor.jar --stdio-http <http(s)://host/path>");
             System.exit(2);
             return;
         }
         try {
-            new Relay(factory).run();
+            relay.run();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (IOException e) {
@@ -30,17 +31,19 @@ public final class McpAdaptor {
         }
     }
 
-    private static Backend.Factory parse(String[] args) {
+    private static Relay parse(String[] args) {
         if (args.length >= 2 && args[0].equals("--stdio") && !args[1].isBlank()) {
             var command = Arrays.asList(args).subList(1, args.length);
-            return events -> new StdioBackend(command, events);
+            return new Relay(events -> new StdioBackend(command, events), null);
         }
-        if (args.length == 2 && args[0].equals("--http")) {
+        boolean forwardWorkspace = args.length == 2 && args[0].equals("--stdio-http");
+        if (args.length == 2 && (args[0].equals("--http") || forwardWorkspace)) {
             URI endpoint = URI.create(args[1]);
             if (("http".equalsIgnoreCase(endpoint.getScheme()) || "https".equalsIgnoreCase(endpoint.getScheme()))
                     && endpoint.getHost() != null && endpoint.getRawUserInfo() == null
                     && endpoint.getRawFragment() == null && endpoint.getPort() <= 65535) {
-                return events -> new HttpBackend(endpoint, events);
+                return new Relay(events -> new HttpBackend(endpoint, events),
+                        forwardWorkspace ? new StdioWorkspace() : null);
             }
         }
         throw new IllegalArgumentException();

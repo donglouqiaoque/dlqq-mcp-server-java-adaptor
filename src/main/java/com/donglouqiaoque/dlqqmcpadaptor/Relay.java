@@ -29,6 +29,7 @@ final class Relay {
     private record Waiting(Rpc rpc, long until) {}
 
     private final Factory factory;
+    private final StdioWorkspace workspace;
     private final ArrayBlockingQueue<Event> events = new ArrayBlockingQueue<>(256);
     private final BufferedWriter out = new BufferedWriter(new OutputStreamWriter(
             new FileOutputStream(FileDescriptor.out), UTF_8));
@@ -49,8 +50,9 @@ final class Relay {
     private Gate gate = Gate.OPEN;
     private long handshakeDeadline = NEVER;
 
-    Relay(Factory factory) {
+    Relay(Factory factory, StdioWorkspace workspace) {
         this.factory = factory;
+        this.workspace = workspace;
     }
 
     void run() throws IOException, InterruptedException {
@@ -144,7 +146,7 @@ final class Relay {
         }
         Rpc rpc;
         try {
-            rpc = Rpc.parse(line);
+            rpc = Rpc.parse(line, workspace);
         } catch (IOException e) {
             write(Rpc.failure(null, -32700, "Invalid JSON-RPC message"));
             return;
